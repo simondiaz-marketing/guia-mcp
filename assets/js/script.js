@@ -1,68 +1,231 @@
-document.addEventListener("click", async (event) => {
-  const target = event.target;
-  if (!(target instanceof Element)) return;
+(() => {
+  const portfolioUrl = 'https://simondiaz-marketing.vercel.app/';
+  const profileImage = 'https://simondiaz-marketing.vercel.app/assets/img/perfil.jpg';
+  const socialUrl = 'https://www.instagram.com/simondiaz.marketing';
+  const youtubeUrl = 'https://www.youtube.com/@simondiaz.marketingdigital';
+  const layout = document.querySelector('.layout');
+  const sidebar = document.querySelector('.side');
+  const header = document.querySelector('.top');
 
-  const printButton = target.closest("[data-print]");
-  if (printButton) {
-    window.print();
-    return;
+  document.querySelector('style')?.remove();
+  document.documentElement.classList.add('js-ready');
+
+  const brand = document.querySelector('.brand');
+  if (brand) {
+    brand.removeAttribute('target');
+    brand.removeAttribute('rel');
+    brand.innerHTML = 'Simón Díaz <span>· Marketing Digital</span>';
+    brand.setAttribute('aria-label', 'Volver al inicio de la guía');
   }
 
-  const copyButton = target.closest("[data-copy]");
-  if (!(copyButton instanceof HTMLButtonElement)) return;
+  if (sidebar) {
+    const sidebarTitle = sidebar.querySelector('strong');
+    const toggle = document.createElement('button');
+    toggle.className = 'side-toggle';
+    toggle.type = 'button';
+    toggle.setAttribute('aria-expanded', 'true');
+    toggle.setAttribute('aria-label', 'Minimizar barra lateral');
+    toggle.innerHTML = '<span class="side-toggle-icon" aria-hidden="true">‹</span><span class="side-toggle-label">Minimizar menú</span>';
+    sidebar.insertBefore(toggle, sidebarTitle);
 
-  const prompt = copyButton.parentElement?.querySelector("[data-prompt]");
-  if (!prompt) {
-    throw new Error("No se encontró el texto del ejemplo para copiar.");
+    sidebar.querySelectorAll('nav a').forEach((link, index) => {
+      const numbered = link.textContent.trim().match(/^(\d+)\s*·/);
+      if (numbered) link.dataset.short = numbered[1];
+      else if (link.dataset.page === 'inicio') link.dataset.short = '⌂';
+      else if (link.dataset.page === 'asistente') link.dataset.short = 'IA';
+      else link.dataset.short = String(index + 1).padStart(2, '0');
+    });
+    const navigation = sidebar.querySelector('nav');
+
+    const profileCard = document.createElement('section');
+    profileCard.className = 'personal-card';
+    profileCard.innerHTML = `<img src="${profileImage}" alt="Retrato de Simón Díaz" loading="lazy"><div><strong>Simón Díaz</strong><span>Marketing Digital · Posadas, Misiones</span></div><a href="${portfolioUrl}" target="_blank" rel="noopener noreferrer">Conocé mi trabajo ↗</a><a href="${socialUrl}" target="_blank" rel="noopener noreferrer">@simondiaz.marketing ↗</a><a href="${youtubeUrl}" target="_blank" rel="noopener noreferrer">Canal de YouTube ↗</a>`;
+    sidebar.appendChild(profileCard);
+
+    const menuButton = document.createElement('button');
+    menuButton.className = 'mobile-menu-trigger';
+    menuButton.type = 'button';
+    menuButton.setAttribute('aria-expanded', 'false');
+    menuButton.setAttribute('aria-controls', 'guide-navigation');
+    menuButton.innerHTML = '<span aria-hidden="true">☰</span> Menú';
+    if (header) header.insertBefore(menuButton, header.querySelector('.small'));
+    sidebar.querySelector('nav')?.setAttribute('id', 'guide-navigation');
+
+    const backdrop = document.createElement('div');
+    backdrop.className = 'sidebar-backdrop';
+    backdrop.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(backdrop);
+
+    const closeMobileMenu = () => {
+      sidebar.classList.remove('mobile-open');
+      backdrop.classList.remove('is-visible');
+      menuButton.setAttribute('aria-expanded', 'false');
+    };
+
+    toggle.addEventListener('click', () => {
+      const isCollapsed = layout.classList.toggle('sidebar-collapsed');
+      toggle.setAttribute('aria-expanded', String(!isCollapsed));
+      toggle.setAttribute('aria-label', isCollapsed ? 'Expandir barra lateral' : 'Minimizar barra lateral');
+      toggle.querySelector('.side-toggle-icon').textContent = isCollapsed ? '›' : '‹';
+      toggle.querySelector('.side-toggle-label').textContent = isCollapsed ? 'Expandir menú' : 'Minimizar menú';
+    });
+
+    menuButton.addEventListener('click', () => {
+      const isOpen = sidebar.classList.toggle('mobile-open');
+      backdrop.classList.toggle('is-visible', isOpen);
+      menuButton.setAttribute('aria-expanded', String(isOpen));
+    });
+
+    backdrop.addEventListener('click', closeMobileMenu);
+    sidebar.querySelectorAll('nav a').forEach((link) => {
+      link.addEventListener('click', closeMobileMenu);
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeMobileMenu();
+    });
   }
 
-  try {
-    await navigator.clipboard.writeText(prompt.textContent ?? "");
-    copyButton.textContent = "Copiado";
-    window.setTimeout(() => {
-      copyButton.textContent = "Copiar ejemplo";
-    }, 2000);
-  } catch (error) {
-    copyButton.textContent = "Seleccioná el texto para copiar";
-    console.error("No se pudo copiar el ejemplo al portapapeles.", error);
-  }
-});
+  const topNav = document.querySelector('.top-nav');
+  const topMenuButton = document.querySelector('.top-menu-btn');
+  if (topNav && topMenuButton) {
+    const setMenuOpen = (open) => {
+      topNav.classList.toggle('is-open', open);
+      topMenuButton.setAttribute('aria-expanded', String(open));
+    };
 
-const videoSection = document.querySelector("[data-video-url]");
-const videoUrl = videoSection?.getAttribute("data-video-url")?.trim();
+    topMenuButton.addEventListener('click', () => {
+      setMenuOpen(!topNav.classList.contains('is-open'));
+    });
 
-if (videoSection && videoUrl) {
-  const url = new URL(videoUrl);
-  const allowedHosts = [
-    "youtube.com",
-    "www.youtube.com",
-    "m.youtube.com",
-    "youtu.be",
-    "www.youtu.be",
-  ];
+    topNav.addEventListener('click', (event) => {
+      if (event.target.closest('a')) setMenuOpen(false);
+    });
 
-  let videoId = null;
-  if (allowedHosts.includes(url.hostname) && ["http:", "https:"].includes(url.protocol)) {
-    if (url.hostname.endsWith("youtu.be")) {
-      videoId = url.pathname.slice(1);
-    } else {
-      videoId = url.searchParams.get("v")
-        ?? url.pathname.match(/^\/(?:embed|shorts|live)\/([A-Za-z0-9_-]+)\/?$/)?.[1]
-        ?? null;
-    }
-  }
+    topNav.querySelectorAll('details').forEach((details) => {
+      details.addEventListener('toggle', () => {
+        if (!details.open) return;
+        topNav.querySelectorAll('details').forEach((other) => {
+          if (other !== details) other.open = false;
+        });
+      });
+    });
 
-  const iframe = videoSection.querySelector("iframe");
-  const videoNavLink = document.querySelector("[data-video-nav]");
-  if (
-    !/^[A-Za-z0-9_-]{11}$/.test(videoId ?? "")
-    || !(iframe instanceof HTMLIFrameElement)
-    || !(videoNavLink instanceof HTMLAnchorElement)
-  ) {
-    throw new Error("La URL del video debe ser un enlace válido de YouTube.");
+    document.addEventListener('click', (event) => {
+      if (topNav.contains(event.target) || topMenuButton.contains(event.target)) return;
+      topNav.querySelectorAll('details[open]').forEach((details) => { details.open = false; });
+      setMenuOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      topNav.querySelectorAll('details[open]').forEach((details) => { details.open = false; });
+      setMenuOpen(false);
+    });
   }
 
-  iframe.src = `https://www.youtube-nocookie.com/embed/${videoId}`;
-  videoSection.hidden = false;
-  videoNavLink.hidden = false;
-}
+  const footer = document.querySelector('footer');
+  if (footer) {
+    footer.innerHTML = `Una guía de <a href="${portfolioUrl}" target="_blank" rel="noopener noreferrer">Simón Díaz · Marketing Digital</a>. <a href="${youtubeUrl}" target="_blank" rel="noopener noreferrer">Ver el canal de YouTube ↗</a>. La IA ejecuta; vos autorizás cada conexión.`;
+  }
+
+  const revealItems = document.querySelectorAll('.hero, .chapter');
+  if ('IntersectionObserver' in window) {
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
+      });
+    }, { threshold: 0.08 });
+
+    revealItems.forEach((item) => {
+      item.classList.add('reveal');
+      revealObserver.observe(item);
+    });
+  } else {
+    revealItems.forEach((item) => item.classList.add('is-visible'));
+  }
+
+  const navLinks = document.querySelectorAll('.top-nav a, .side nav a');
+  if (navLinks.length) {
+    const currentPage = document.body.dataset.page || 'inicio';
+    navLinks.forEach((link) => {
+      const isActive = link.dataset.page === currentPage;
+      link.classList.toggle('is-active', isActive);
+      if (isActive) {
+        link.setAttribute('aria-current', 'page');
+      } else {
+        link.removeAttribute('aria-current');
+      }
+    });
+  }
+
+  const canvas = document.createElement('canvas');
+  canvas.className = 'particle-field';
+  canvas.setAttribute('aria-hidden', 'true');
+  document.body.prepend(canvas);
+  const context = canvas.getContext('2d');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  if (context && !reducedMotion.matches) {
+    const particles = [];
+    let width = 0;
+    let height = 0;
+    let animationFrame = 0;
+
+    const resizeCanvas = () => {
+      const ratio = Math.min(window.devicePixelRatio || 1, 1.5);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * ratio);
+      canvas.height = Math.round(height * ratio);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      context.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+      const count = Math.min(42, Math.max(16, Math.floor((width * height) / 28000)));
+      particles.length = 0;
+      for (let index = 0; index < count; index += 1) {
+        particles.push({
+          x: Math.random() * width,
+          y: Math.random() * height,
+          radius: Math.random() * 1.5 + 0.5,
+          speed: Math.random() * 0.16 + 0.035,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    };
+
+    const renderParticles = (time) => {
+      context.clearRect(0, 0, width, height);
+      particles.forEach((particle) => {
+        const drift = Math.sin(time * 0.00025 + particle.phase) * 0.25;
+        particle.y -= particle.speed;
+        particle.x += drift;
+        if (particle.y < -4) particle.y = height + 4;
+        if (particle.x < -4) particle.x = width + 4;
+        if (particle.x > width + 4) particle.x = -4;
+        context.beginPath();
+        context.fillStyle = 'rgba(177, 194, 255, 0.38)';
+        context.arc(particle.x, particle.y, particle.radius, 0, Math.PI * 2);
+        context.fill();
+      });
+      animationFrame = window.requestAnimationFrame(renderParticles);
+    };
+
+    resizeCanvas();
+    animationFrame = window.requestAnimationFrame(renderParticles);
+    window.addEventListener('resize', resizeCanvas, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) {
+        window.cancelAnimationFrame(animationFrame);
+      } else {
+        animationFrame = window.requestAnimationFrame(renderParticles);
+      }
+    });
+    reducedMotion.addEventListener?.('change', (event) => {
+      if (event.matches) window.cancelAnimationFrame(animationFrame);
+      else animationFrame = window.requestAnimationFrame(renderParticles);
+    });
+  }
+})();
